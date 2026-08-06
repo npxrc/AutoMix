@@ -1,0 +1,9 @@
+songs/
+artists/
+albums/
+albumMap.json
+songMap.json
+artistMap.json
+.env
+node_modules/
+debug/

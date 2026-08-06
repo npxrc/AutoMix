@@ -1,0 +1,30 @@
+{
+  "name": "automix-redo",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "audio-decode": "^4.0.0",
+    "axios": "^1.18.1",
+    "cheerio": "^1.2.0",
+    "color-convert": "^3.1.3",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1",
+    "express-validator": "^7.3.2",
+    "ml-kmeans": "^7.0.1",
+    "music-metadata": "^11.14.0",
+    "music-tempo": "^1.0.3",
+    "p-limit": "^7.3.1",
+    "promisify": "^0.0.3",
+    "selenium-webdriver": "^4.46.0",
+    "sharp": "^0.35.3",
+    "workerpool": "^10.0.3"
+  }
+}

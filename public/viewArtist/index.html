@@ -1,0 +1,1111 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<title>Artist</title>
+		<style>
+			/* Loading Overlay Styles */
+			#loadingOverlay {
+				position: fixed;
+				inset: 0;
+				width: 100vw;
+				height: 100vh;
+				background: rgba(20, 20, 20, 0.85);
+				backdrop-filter: blur(8px);
+				z-index: 1000;
+				display: none; /* Hidden by default */
+				flex-direction: column;
+				justify-content: center;
+				align-items: center;
+				color: white;
+				font-family: sans-serif;
+			}
+
+			.loading-text {
+				font-size: 1.5rem;
+				font-weight: 600;
+				margin-bottom: 20px;
+				letter-spacing: 1px;
+			}
+
+			.progress-bar-container {
+				width: 250px;
+				height: 6px;
+				background-color: rgba(255, 255, 255, 0.1);
+				border-radius: 10px;
+				overflow: hidden;
+				position: relative;
+			}
+
+			.progress-bar-indeterminate {
+				width: 40%;
+				height: 100%;
+				background-color: #ffffff;
+				border-radius: 10px;
+				position: absolute;
+				animation: indeterminate 1.5s infinite ease-in-out;
+			}
+
+			@keyframes indeterminate {
+				0% {
+					left: -40%;
+				}
+				100% {
+					left: 100%;
+				}
+			}
+
+			.textured::before {
+				content: "";
+				position: absolute;
+				width: 100%;
+				height: 100%;
+				inset: 0;
+
+				background: url("NoiseAsset_256x256_PNG.png") repeat;
+				background-size: 128px 128px;
+
+				opacity: 0.06; /* Adjust to taste */
+
+				pointer-events: none;
+			}
+			.textured > * {
+				position: relative;
+				z-index: 1;
+			}
+
+			#searchModal {
+				position: absolute;
+				top: 50%;
+				left: 50%;
+				transform: translate(-50%, -50%);
+				z-index: 100;
+
+				padding: 10px;
+				border: 1px solid #ccc;
+				border-radius: 100px;
+				background: rgba(40, 40, 40, 0.9);
+				backdrop-filter: blur(10px);
+
+				overflow: hidden;
+
+				width: clamp(300px, 50%, 600px);
+			}
+			#searchModal input[type="text"] {
+				width: 80%;
+				padding: 10px;
+				box-sizing: border-box;
+				background: rgba(255, 255, 255, 0.1);
+				color: white;
+				margin-right: 10px;
+				border: 1px solid rgba(255, 255, 255, 0.2);
+				border-radius: 100px;
+			}
+			#searchModal button {
+				width: calc(20% - 20px);
+				padding: 10px;
+				box-sizing: border-box;
+				background: rgba(255, 255, 255, 0.3);
+				border: 1px solid rgba(255, 255, 255, 0.2);
+				border-radius: 100px;
+				color: white;
+			}
+
+			#app-body {
+				position: absolute;
+				top: 0;
+				left: 0;
+				width: 100vw;
+				height: 100vh;
+				box-sizing: border-box;
+
+				display: grid;
+				grid-template-columns: 3fr 5fr;
+
+				background: rgb(30, 30, 30);
+				font-family: sans-serif;
+			}
+
+			#pictureContainer {
+				display: none;
+				flex-direction: column;
+				align-items: center;
+				justify-content: center;
+			}
+			#picture {
+				height: 100vh;
+				width: 100%;
+				object-fit: cover;
+				visibility: hidden;
+			}
+			#picture[src] {
+				visibility: visible;
+			}
+			/* display the motion art above the picture but within the container and under gradient and text */
+			#motionArt {
+				top: 0;
+				left: 0;
+				height: 100vh;
+				width: 100%;
+				object-fit: cover;
+				display: none;
+			}
+			#pictureContainer.motion-art-active #motionArt {
+				display: block;
+			}
+			#pictureContainer.motion-art-active #picture {
+				display: none;
+			}
+
+			#nameContainer {
+				display: flex;
+				position: absolute;
+				bottom: 0;
+				left: 0;
+				height: 50%;
+				width: calc(300vw / 8);
+				z-index: 10;
+				flex-direction: column;
+			}
+			#nameContainer .bg {
+				position: absolute;
+				bottom: 0;
+				left: 0;
+				height: 100%;
+				width: 100%;
+				mask: linear-gradient(
+					to top,
+					rgba(0, 0, 0, 1) 0%,
+					rgba(0, 0, 0, 0.8) 50%,
+					rgba(0, 0, 0, 0) 100%
+				);
+
+				background-color: rgb(0, 0, 0);
+			}
+			#name {
+				position: absolute;
+				bottom: 15%;
+				width: 100%;
+				box-sizing: border-box;
+				color: white;
+				font-size: 3em;
+				font-weight: bold;
+				padding: 10px;
+				text-align: center;
+			}
+			#name img {
+				max-width: 6em;
+				max-height: 80%;
+				object-fit: contain;
+			}
+
+			#details {
+				overflow-y: scroll;
+				color: white;
+				box-sizing: border-box;
+				height: 100vh;
+				width: calc(500vw / 8);
+				margin-right: 0px;
+			}
+			/* section specific */
+			section {
+				margin-bottom: 20px;
+				margin: 30px;
+				box-sizing: border-box;
+			}
+			section.bio {
+				margin: 0;
+				padding: 30px;
+			}
+			section.bio .extra {
+				margin-top: 2px;
+				color: #aaa;
+				margin-bottom: 5px;
+			}
+			section h2 {
+				margin-top: 0;
+				margin-bottom: 10px;
+			}
+			div.shelf {
+				display: grid;
+				gap: 10px;
+				grid-template-rows: 1fr 1fr 1fr;
+				padding-bottom: 10px;
+				grid-auto-flow: column;
+				grid-auto-columns: 1fr;
+				overflow-x: scroll;
+				padding-right: 10px;
+			}
+
+			/* songs */
+			.shelf .details-song {
+				display: grid;
+				grid-template-columns: 1fr 3fr 1fr;
+				align-items: center;
+				background: rgba(255, 255, 255, 0.05);
+				padding: 5px;
+				border-radius: 8px;
+				cursor: pointer;
+				border: 1px solid rgba(255, 255, 255, 0.1);
+				height: 46px;
+				width: 300px;
+			}
+			.details-song-art img {
+				width: 36px;
+				height: 36px;
+				border-radius: 4px;
+				object-fit: cover;
+			}
+			.details-song-details p {
+				margin: 0;
+				padding: 0;
+				font-size: 0.9em;
+			}
+			.details-song-duration p {
+				margin: 0;
+				padding-right: 5px;
+				text-align: right;
+			}
+
+			.row {
+				display: flex;
+				flex-direction: row;
+				gap: 10px;
+				overflow-x: scroll;
+				padding-bottom: 10px;
+				padding-right: 10px;
+			}
+
+			/* albums */
+			.row .details-essential {
+				display: grid;
+				grid-template-rows: 1fr auto;
+				width: 300px;
+
+				flex: 0 0 300px;
+			}
+			.row .details-essential img {
+				width: 100%;
+				height: 300px;
+				object-fit: cover;
+				border-radius: 8px;
+			}
+			.row .details-album {
+				display: grid;
+				grid-template-rows: 1fr auto;
+				width: 250px;
+
+				flex: 0 0 250px;
+			}
+			.row .details-album img {
+				width: 100%;
+				height: 250px;
+				object-fit: cover;
+				border-radius: 8px;
+			}
+			.row .details-single img {
+				width: 100%;
+				height: 250px;
+				object-fit: cover;
+				border-radius: 8px;
+			}
+			.row .details-essential-details p,
+			.row .details-album-details p,
+			.row .details-single-details p {
+				margin-top: 5px;
+				margin-bottom: 0;
+				padding: 0;
+				font-size: 1em;
+				/* limit to 1 line */
+				text-overflow: ellipsis;
+				overflow: hidden;
+			}
+			a {
+				text-decoration: none;
+				color: inherit;
+			}
+
+			/* singles */
+			.row .details-single {
+				display: grid;
+				grid-template-rows: 1fr auto;
+				width: 250px;
+
+				flex: 0 0 250px; /* or simply flex-shrink: 0 */
+			}
+
+			/* artists */
+			.row .details-artist {
+				display: grid;
+				grid-template-rows: 1fr auto;
+				width: 150px;
+				margin-right: 15px;
+
+				flex: 0 0 150px; /* or simply flex-shrink: 0 */
+			}
+			.details-artist-art img {
+				width: 150px;
+				height: 150px;
+				object-fit: cover;
+				border-radius: 50%;
+			}
+
+			/* concerts */
+			.column {
+				display: grid;
+				grid-template-columns: repeat(3, 1fr);
+				gap: 10px;
+				padding-bottom: 10px;
+				padding-right: 10px;
+			}
+			.details-concert {
+				display: flex;
+				height: 100%;
+				width: 100%;
+				flex-direction: column;
+				justify-content: space-between;
+				background: rgba(255, 255, 255, 0.05);
+				border-radius: 8px;
+				margin: 0;
+				padding: 10px;
+				box-sizing: border-box;
+				cursor: pointer;
+				border: 1px solid rgba(255, 255, 255, 0.1);
+			}
+			.concert-info {
+				display: flex;
+				flex-direction: row;
+				align-items: center;
+				gap: 15px;
+			}
+			.concert-details p {
+				margin: 0 0 4px 0;
+				font-size: 0.9em;
+			}
+			.concert-details p:last-child {
+				margin-bottom: 0;
+				color: #aaa;
+				font-size: 0.8em;
+			}
+			.bio {
+				background: rgba(255, 255, 255, 0.05);
+				padding: 15px;
+			}
+
+			section.trackList {
+				background: rgba(255, 255, 255, 0.05);
+			}
+
+			.tracklist-details-song {
+				display: grid;
+				grid-template-columns: 6px auto 36px 1fr 60px;
+				align-items: center;
+				gap: 10px;
+				margin-bottom: 5px;
+				padding: 5px;
+			}
+			.tracklist-details-song.odd {
+				background: rgba(255, 255, 255, 0.05);
+				border-radius: 4px;
+			}
+			.track-number {
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				text-align: center;
+				font-size: 0.9em;
+				color: #aaa;
+			}
+			.popularity-indicator {
+				width: 6px;
+				height: 6px;
+				background-color: #aaa;
+				border-radius: 50%;
+				margin-right: 4px;
+				visibility: hidden;
+			}
+			.popularity-indicator.active {
+				visibility: visible;
+			}
+			.details-song-art img {
+				width: 36px;
+				height: 36px;
+				border-radius: 4px;
+				object-fit: cover;
+			}
+			.tracklist-details-song .details-song-details {
+				display: grid;
+				grid-template-columns: 1fr auto;
+			}
+			.tracklist-details-song .details-song-details p {
+				margin: 0;
+				padding: 0;
+				font-size: 0.9em;
+			}
+			.details-song-duration p {
+				margin: 0;
+				padding-right: 5px;
+				text-align: right;
+			}
+
+			a {
+				cursor: pointer;
+			}
+
+			/* mobile */
+			@media screen and (max-width: 800px) {
+				#app-body {
+					grid-template-columns: 1fr;
+					height: unset;
+				}
+				#pictureContainer {
+					height: 50vh;
+				}
+				#picture {
+					width: 100vw;
+					height: 100%;
+					object-position: top;
+				}
+				#nameContainer {
+					height: 30vh;
+					width: 100%;
+					position: absolute;
+					top: 20vh;
+				}
+				#motionArt {
+					width: 100vw;
+					height: 100%;
+				}
+				#details {
+					width: 100vw;
+					height: unset;
+				}
+				#name img {
+					max-width: clamp(100px, 45vw, 275px);
+				}
+
+				.row .details-essential {
+					width: 250px;
+				}
+				.row .details-essential img {
+					height: 250px;
+					width: 250px;
+				}
+				.row .details-album {
+					width: 200px;
+				}
+				.row .details-album img {
+					height: 200px;
+					width: 200px;
+				}
+
+				.row .details-single {
+					width: 200px;
+				}
+				.row .details-single img {
+					height: 200px;
+					width: 200px;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<div id="loadingOverlay">
+			<div class="loading-text">Loading</div>
+			<div class="progress-bar-container">
+				<div class="progress-bar-indeterminate"></div>
+			</div>
+		</div>
+
+		<div id="searchModal" class="textured">
+			<input
+				type="text"
+				id="artistNameInput"
+				placeholder="Enter artist name"
+			/>
+			<button id="searchArtistBtn">Search</button>
+		</div>
+		<div id="app-body">
+			<div id="pictureContainer">
+				<video id="motionArt" autoplay muted loop playsinline></video>
+				<img id="picture" />
+				<div id="nameContainer">
+					<div class="bg textured"></div>
+					<div id="name"></div>
+				</div>
+			</div>
+			<div id="details"></div>
+		</div>
+
+		<script>
+			function showLoading() {
+				document.getElementById("loadingOverlay").style.display =
+					"flex";
+			}
+
+			function hideLoading() {
+				document.getElementById("loadingOverlay").style.display =
+					"none";
+			}
+
+			async function fetchArtist(query) {
+				const response = await fetch("/artists", {
+					method: "POST",
+					headers: {
+						"Content-Type": "application/json",
+					},
+					body: JSON.stringify({ q: query }),
+				});
+
+				return response.json();
+			}
+
+			document
+				.getElementById("searchArtistBtn")
+				.addEventListener("click", async () => {
+					let query =
+						document.getElementById("artistNameInput").value;
+
+					showLoading();
+
+					document.getElementById("details").innerHTML = ""; // Clear previous details
+
+					try {
+						await fetchArtist(query).then(async (data) => {
+							if (data.success && data.results.length > 0) {
+								let artist = data.results[0];
+								if (
+									artist.latestRelease ||
+									artist.topSongs ||
+									artist.albums ||
+									artist.singles ||
+									artist.appearsOn ||
+									artist.similarArtists ||
+									artist.concerts
+								) {
+									return await displayArtist(data.results[0]);
+								}
+							}
+							console.log("Fetching artist data from server...");
+							if (/^\d+$/.test(query)) {
+								let res = await fetch(
+									`/artist/${query}?raw=true`
+								);
+								displayArtist((await res.json()).metadata);
+							} else {
+								hideLoading(); // Hide if search yielded no actionable results
+							}
+						});
+					} catch (error) {
+						console.error("Error fetching artist:", error);
+						hideLoading();
+					}
+				});
+
+			let urlParams = new URLSearchParams(window.location.search);
+			if (urlParams.has("artist")) {
+				const artistName = urlParams.get("artist");
+				document.getElementById("artistNameInput").value = artistName;
+				document.getElementById("searchArtistBtn").click();
+			}
+
+			async function displayArtist(artist) {
+				document.getElementById("searchModal").style.display = "none";
+				document.getElementById("pictureContainer").style.display =
+					"flex";
+				document.getElementById("picture").src = artist.fullArt;
+				document.getElementById("name").innerHTML = artist.name;
+				if (artist.signatureUrl) {
+					document.getElementById("name").innerHTML =
+						`<img src="${artist.signature}">`;
+				}
+
+				displayBio(
+					artist.bio,
+					artist.bornOrFormed,
+					artist.origin,
+					artist.isGroup
+				);
+				if (artist.latestRelease) {
+					displayLatestRelease(artist.latestRelease);
+				}
+				if (artist.topSongs?.length > 0) {
+					displayTopSongs(artist.topSongs);
+				}
+				if (artist.essentials) {
+					displayEssentials(artist.essentials);
+				}
+				if (artist.albums?.length > 0) {
+					displayAlbums(artist.albums);
+				}
+				if (artist.singles?.length > 0) {
+					displaySingles(artist.singles);
+				}
+				if (artist.appearsOn?.length > 0) {
+					displayAppearsOn(artist.appearsOn);
+				}
+				if (artist.similarArtists?.length > 0) {
+					displaySimilarArtists(artist.similarArtists);
+				}
+				if (artist.concerts?.length) {
+					displayConcerts(artist.concerts);
+				}
+
+				let inLibrary = await fetch("/isInLibrary", {
+					method: "POST",
+					headers: {
+						"Content-Type": "application/json",
+					},
+					body: JSON.stringify({
+						songs: artist.topSongs?.map((s) => s.id) || [],
+						//join singles and albums into albums array
+						albums: [
+							...(artist.albums?.map((a) => a.id) || []),
+							...(artist.singles?.map((s) => s.id) || []),
+						],
+					}),
+				}).then((res) => res.json());
+
+				// Mark items in the library
+				if (inLibrary.songs) {
+					inLibrary.songs.forEach((songId) => {
+						if (songId.inLibrary) {
+							markSongInLibrary(songId);
+						}
+					});
+				}
+				if (inLibrary.albums) {
+					inLibrary.albums.forEach((albumId) => {
+						if (albumId.inLibrary) {
+							markAlbumSingleInLibrary(albumId, artist);
+						}
+					});
+				}
+
+				hideLoading(); // Hide loading indicator once elements are displayed
+			}
+
+			function displayBio(bio, bornOrFormed, origin, isGroup) {
+				const detailsDiv = document.getElementById("details");
+				const bioDiv = document.createElement("section");
+				bioDiv.classList.add("bio");
+				bioDiv.innerHTML = `<h2>About</h2><p>${bio}</p>${bornOrFormed ? `<p>${isGroup ? "Formed" : "Born"}: ${bornOrFormed}</p>` : ""}${origin ? `<p>From: ${origin}</p>` : ""}`;
+				detailsDiv.appendChild(bioDiv);
+			}
+
+			function displayLatestRelease(latestRelease) {
+				const detailsDiv = document.getElementById("details");
+				const latestReleaseDiv = document.createElement("section");
+				latestReleaseDiv.innerHTML = `<h2>Latest Release</h2><p>${latestRelease.name}</p>`;
+				detailsDiv.appendChild(latestReleaseDiv);
+			}
+			function displayTopSongs(topSongs) {
+				const detailsDiv = document.getElementById("details");
+				const topSongsDiv = document.createElement("section");
+				const shelfContainer = document.createElement("div");
+				shelfContainer.classList.add("shelf");
+				topSongsDiv.innerHTML = `<h2>Top Songs</h2>`;
+				shelfContainer.innerHTML = `${topSongs
+					.map(
+						(song) =>
+							`<a href="/download?amID=${song.id}" target="_blank" rel="noopener noreferrer" data-id="${song.id}">
+			                             <div class="details-song" data-id="${song.id}">
+			                                 <span class="details-song-art">
+			                                     <img src=${song.smallArt.replace("200x200", "96x96")}  />
+			                                 </span>
+			                                 <span class="details-song-details">
+			                                     <p><b>${song.name}</b></p>
+			                                     <p>${song.artist}</p>
+			                                 </span>
+			                                 <span class="details-song-duration">
+			                                     <p>${humanReadableLength(song.duration)}</p>
+			                                 </span>
+			                             </div>
+			                         </a>`
+					)
+					.join("")}`;
+				topSongsDiv.appendChild(shelfContainer);
+				detailsDiv.appendChild(topSongsDiv);
+			}
+			function humanReadableLength(seconds) {
+				if (!seconds || seconds === 0) return "0:00";
+				const m = Math.floor(seconds / 60);
+				const s = Math.floor(seconds % 60)
+					.toString()
+					.padStart(2, "0");
+				return `${m}:${s}`;
+			}
+			function resizeImage(url, size) {
+				if (!url) return "";
+				return url.replace(/(\d+)x(\d+)/, `${size}x${size}`);
+			}
+			function displayEssentials(essentials) {
+				const detailsDiv = document.getElementById("details");
+				const essentialsDiv = document.createElement("section");
+				const rowContainer = document.createElement("div");
+				rowContainer.classList.add("row");
+				essentialsDiv.innerHTML = `<h2>Essentials</h2>`;
+				rowContainer.innerHTML = `${essentials
+					.map(
+						(
+							essential
+						) => `<a onclick="getAlbumInfo('${essential.id}')" data-id="${essential.id}">
+								<div class="details-essential" data-id="${essential.id}">
+									<span class="details-essential-art">
+										<img src=${resizeImage(essential.fullArt, 250)}  />
+									</span>
+									<span class="details-essential-details">
+										<p><b>${essential.name}</b></p>
+									</span>
+								</div>
+							</a>`
+					)
+					.join("")}`;
+				essentialsDiv.appendChild(rowContainer);
+				detailsDiv.appendChild(essentialsDiv);
+			}
+			function displayAlbums(albums) {
+				const detailsDiv = document.getElementById("details");
+				const albumsDiv = document.createElement("section");
+				const rowContainer = document.createElement("div");
+				rowContainer.classList.add("row");
+				albumsDiv.innerHTML = `<h2>Albums</h2>`;
+				rowContainer.innerHTML = `${albums
+					.map(
+						(
+							album
+						) => `<a onclick="getAlbumInfo('${album.id}')" data-id="${album.id}">
+									<div class="details-album" data-id="${album.id}">
+										<span class="details-album-art">
+											<img src=${resizeImage(album.fullArt, 250)}  />
+										</span>
+										<span class="details-album-details">
+											<p><b>${album.name}</b></p>
+										</span>
+									</div>
+								</a>`
+					)
+					.join("")}`;
+				albumsDiv.appendChild(rowContainer);
+				detailsDiv.appendChild(albumsDiv);
+			}
+			function displaySingles(singles) {
+				const detailsDiv = document.getElementById("details");
+				const singlesDiv = document.createElement("section");
+				const rowContainer = document.createElement("div");
+				rowContainer.classList.add("row");
+				singlesDiv.innerHTML = `<h2>Singles</h2>`;
+				rowContainer.innerHTML = `${singles
+					.map(
+						(singles) =>
+							`<a onclick="getAlbumInfo('${singles.id}')" data-id="${singles.id}">
+			                             <div class="details-single" data-id="${singles.id}">
+			                                 <span class="details-single-art">
+			                                     <img src=${resizeImage(singles.fullArt, 250)}  />
+			                                 </span>
+			                                 <span class="details-single-details">
+			                                     <p><b>${singles.name.split(" - ")[0]}</b></p>
+			                                 </span>
+			                             </div>
+			                         </a>`
+					)
+					.join("")}`;
+				singlesDiv.appendChild(rowContainer);
+				detailsDiv.appendChild(singlesDiv);
+			}
+			function displayAppearsOn(appearsOn) {
+				const detailsDiv = document.getElementById("details");
+				const appearsOnDiv = document.createElement("section");
+				const rowContainer = document.createElement("div");
+				rowContainer.classList.add("row");
+				appearsOnDiv.innerHTML = `<h2>Appears On</h2>`;
+				rowContainer.innerHTML = `${appearsOn
+					.map(
+						(appearsOn) =>
+							`<a href="${appearsOn.url}" target="_blank" rel="noopener noreferrer" data-id="${appearsOn.id}">
+			                             <div class="details-single" data-id="${appearsOn.id}">
+			                                 <span class="details-single-art">
+			                                     <img src=${resizeImage(appearsOn.fullArt, 250)}  />
+			                                 </span>
+			                                 <span class="details-single-details">
+			                                     <p><b>${appearsOn.name.split(" - ")[0]}</b></p>
+			                                 </span>
+			                             </div>
+			                         </a>`
+					)
+					.join("")}`;
+				appearsOnDiv.appendChild(rowContainer);
+				detailsDiv.appendChild(appearsOnDiv);
+			}
+			function displaySimilarArtists(similarArtists) {
+				const detailsDiv = document.getElementById("details");
+				const similarArtistsDiv = document.createElement("section");
+				const rowContainer = document.createElement("div");
+				rowContainer.classList.add("row");
+				similarArtistsDiv.innerHTML = `<h2>Similar Artists</h2>`;
+				rowContainer.innerHTML = `${similarArtists
+					.map(
+						(similarArtist) =>
+							`<a href="/viewArtist?artist=${similarArtist.id}" data-id="${similarArtist.id}">
+			                             <div class="details-artist" data-id="${similarArtist.id}">
+			                                 <span class="details-artist-art">
+			                                     <img src=${resizeImage(similarArtist.fullArt, 150)}  />
+			                                 </span>
+			                                 <span class="details-artist-details">
+			                                     <p><b>${similarArtist.name}</b></p>
+			                                 </span>
+			                             </div>
+			                         </a>`
+					)
+					.join("")}`;
+				similarArtistsDiv.appendChild(rowContainer);
+				detailsDiv.appendChild(similarArtistsDiv);
+			}
+			function displayConcerts(concerts) {
+				const detailsDiv = document.getElementById("details");
+				const concertsDiv = document.createElement("section");
+				const columnContainer = document.createElement("div");
+				columnContainer.classList.add("column");
+				concertsDiv.innerHTML = `<h2>Concerts</h2>`;
+				columnContainer.innerHTML = `${concerts
+					.map((concert) => {
+						let details = concert.details;
+						let parts = details.split(/\s*·\s*/);
+						let venue = parts[0] || "";
+						let dateStr = parts[1] || "";
+						let time = parts[2] || "";
+
+						let dateClean = dateStr.includes(",")
+							? dateStr.split(",")[1].trim()
+							: dateStr;
+						let dateParts = dateClean.split(/\s+/);
+						let month = dateParts[0] || "";
+						let day = dateParts[1] || "";
+
+						return `
+			                     <a href="${concert.url}" target="_blank" rel="noopener noreferrer" data-id="${concert.id}">
+			                         <div class="details-concert" data-id="${concert.id}">
+			                             <div class="concert-info">
+			                                 <div class="concert-details">
+			                                     <p><b>${concert.name}</b></p>
+			                                     <p >${venue}</p>
+			                                     <p>${dateClean} at ${time}</p>
+			                                 </div>
+			                             </div>
+			                         </div>
+			                     </a>`;
+					})
+					.join("")}`;
+				concertsDiv.appendChild(columnContainer);
+				detailsDiv.appendChild(concertsDiv);
+			}
+
+			function markSongInLibrary(songId) {
+				const songElement = document.querySelector(
+					`.details-song[data-id="${songId.id}"]`
+				);
+				if (songElement) {
+					songElement.querySelector(
+						".details-song-details"
+					).innerHTML =
+						`<span>${songElement.querySelector(".details-song-details").innerHTML}</span><span><svg fill="currentColor" height="24" width="24" viewBox="0 0 16 16"><path d="M6.9 12.9c.3 0 .5-.1.7-.4l5.3-8.4c.1-.1.1-.3.1-.4 0-.4-.2-.6-.6-.6-.3 0-.4.1-.6.3l-5 8-2.6-3.5c-.2-.2-.3-.3-.6-.3s-.6.2-.6.6c0 .2.1.3.2.5l3 3.9c.2.2.4.3.7.3z"></path></svg></span>`;
+					songElement.querySelector(
+						".details-song-details"
+					).style.display = "grid";
+					songElement.querySelector(
+						".details-song-details"
+					).style.gridTemplateColumns = "1fr auto";
+					songElement.querySelector(
+						".details-song-details"
+					).style.alignItems = "center";
+
+					document.querySelector(`a[data-id="${songId.id}"]`).href =
+						`/player?song=${songId.id}`;
+				}
+			}
+			function markAlbumSingleInLibrary(albumId, currentArtist=null) {
+				console.log(albumId);
+				const albumElement = document.querySelector(
+					`.details-essential[data-id="${albumId.id}"], .details-album[data-id="${albumId.id}"], .details-single[data-id="${albumId.id}"]`
+				);
+				if (albumElement) {
+					albumElement.querySelector(
+						".details-essential-details, .details-album-details, .details-single-details"
+					).innerHTML =
+						`<span>${albumElement.querySelector(".details-essential-details, .details-album-details, .details-single-details").innerHTML}</span><span><svg fill="currentColor" height="24" width="24" viewBox="0 0 16 16"><path d="M6.9 12.9c.3 0 .5-.1.7-.4l5.3-8.4c.1-.1.1-.3.1-.4 0-.4-.2-.6-.6-.6-.3 0-.4.1-.6.3l-5 8-2.6-3.5c-.2-.2-.3-.3-.6-.3s-.6.2-.6.6c0 .2.1.3.2.5l3 3.9c.2.2.4.3.7.3z"></path></svg></span>`;
+					albumElement.querySelector(
+						".details-essential-details, .details-album-details, .details-single-details"
+					).style.display = "grid";
+					albumElement.querySelector(
+						".details-essential-details, .details-album-details, .details-single-details"
+					).style.gridTemplateColumns = "1fr auto";
+					albumElement.querySelector(
+						".details-essential-details, .details-album-details, .details-single-details"
+					).style.alignItems = "center";
+
+					console.log(
+						`Album or single with ID ${albumId.id} marked as in library.`
+					);
+				} else {
+					console.warn(
+						`Album or single with ID ${albumId.id} not found in the DOM.`
+					);
+				}
+			}
+			function markDownloadableSong(songId) {
+				const aElement = document.querySelector(
+					`a[data-id="${songId.id}"]`
+				);
+				if (songElement) {
+					aElement.href = `/download?amID=${songId.id}`;
+				}
+			}
+			let gettingAlbumInfo = false;
+			function getAlbumInfo(albumId, currentArtist) {
+				if (gettingAlbumInfo) return;
+				gettingAlbumInfo = true;
+				showLoading();
+				fetch(`/albums/${albumId}/metadata`)
+					.then((res) => res.json())
+					.then(async (data) => {
+						if (data.albumData) {
+							await displayAlbumDetails(data.albumData, currentArtist);
+						} else {
+							await displayAlbumDetails(data, currentArtist);
+						}
+						gettingAlbumInfo = false;
+					})
+					.catch((error) => {
+						hideLoading();
+						console.error("Error fetching album:", error);
+					});
+			}
+			async function displayAlbumDetails(album, currentArtist=null) {
+				document.querySelector("#details").innerHTML = "";
+
+				const pictureContainer =
+					document.getElementById("pictureContainer");
+				const picture = document.getElementById("picture");
+				picture.src = `/albums/${album.id}/artwork/full`;
+				if (album.motionArt?.square) {
+					pictureContainer.classList.add("motion-art-active");
+					const motionArt = document.getElementById("motionArt");
+					motionArt.src = `/albums/${album.id}/motion-art/tall`;
+					motionArt.style.display = "block";
+				} else {
+					document.getElementById("motionArt").style.display = "none";
+				}
+				if (currentArtist){
+					document.getElementById("name").innerHTML =
+					`<h4 style="margin-bottom: 10px;">${album.title}</h4><p style="margin-top: 20px; font-size: .7em">${album.artist.map((artist) => `<a href="/viewArtist?artist=${artist.id}">${artist.name}</a>`).join(", ")}</p>`;
+					const detailsDiv = document.getElementById("details");
+					detailsDiv.innerHTML =
+						'<section><a class="back" href="/viewArtist?artist=' +
+							currentArtist.id +
+						'"></a></section>';
+					detailsDiv.querySelector(".back").textContent =
+						"< " + currentArtist.name;
+				} else{
+					document.getElementById("name").innerHTML =
+					`<h4 style="margin-bottom: 10px;">${album.title}</h4><p style="margin-top: 20px; font-size: .7em">${album.artist.map((artist) => `<a href="/viewArtist?artist=${artist.id}">${artist.name}</a>`).join(", ")}</p>`;
+					const detailsDiv = document.getElementById("details");
+					detailsDiv.innerHTML =
+						'<section><a class="back" href="/viewArtist?artist=' +
+							album.artist[0].id +
+						'"></a></section>';
+					detailsDiv.querySelector(".back").textContent =
+						"< " + album.artist[0].name;
+				}
+
+				await displayAboutAlbum(album);
+
+				hideLoading();
+			}
+
+			async function displayAboutAlbum(album) {
+				const detailsDiv = document.getElementById("details");
+
+				//bio
+				const bioDiv = document.createElement("section");
+				let editorialNotes = await fetch(
+					`/albums/${album.id}/editorialNotes`
+				).then((res) => res.json());
+				bioDiv.innerHTML = `<h2>About</h2>`;
+				if (!editorialNotes.error) {
+					bioDiv.innerHTML += `<p>${editorialNotes.editorialNotes.replace('\n', '<br>')}</p>`;
+				}
+				bioDiv.innerHTML += `<p class="extra">${album.releaseDate} - ${album.genre}</p>`;
+				bioDiv.innerHTML += `<p class="extra">${album.label}</p>`;
+				let albumDur = album.trackList.map((track) => track.duration);
+				albumDur = albumDur.reduce((a, b) => a + b, 0);
+				bioDiv.innerHTML += `<p class="extra">${album.trackCount} tracks - ${albumDurationToString(albumDur)}</p>`;
+
+				bioDiv.classList.add("bio");
+				detailsDiv.appendChild(bioDiv);
+
+				//track list
+				const trackListDiv = document.createElement("section");
+				trackListDiv.classList.add("tracklist");
+				trackListDiv.innerHTML = `<h2>Track List</h2>`;
+				for (let i = 0; i < album.trackList.length; i++) {
+					const track = album.trackList[i];
+					trackListDiv.innerHTML += `<a href="/download?amID=${track.id}" data-id="${track.id}">
+												<div class="tracklist-details-song ${i % 2 === 0 ? "odd" : ""}" data-id="${track.id}">
+													<span class="popularity-indicator ${track.showPopularityIndicator ? "active" : ""}"></span>
+													<span class="num">${track.trackNumber}</span>
+													<span class="details-song-art">
+														<img src=${track.smallArt.replace("200x200", "96x96")}  />
+													</span>
+													<span class="details-song-details">
+														<span>
+															<p><b>${track.title}</b></p>
+															${track.artist == album.artist[0].name ? "" : `<p>${track.artist}</p>`}
+														</span>
+														<span>
+															${track.contentRating == "explicit" ? '<svg fill="hsla(0,0%,100%,.64)" viewBox="0 0 9 9" width="9" height="9" aria-hidden="true"><path d="M3.9 7h1.9c.4 0 .7-.2.7-.5s-.3-.4-.7-.4H4.1V4.9h1.5c.4 0 .7-.1.7-.4 0-.3-.3-.5-.7-.5H4.1V2.9h1.7c.4 0 .7-.2.7-.5 0-.2-.3-.4-.7-.4H3.9c-.6 0-.9.3-.9.7v3.7c0 .3.3.6.9.6zM1.6 0h5.8C8.5 0 9 .5 9 1.6v5.9C9 8.5 8.5 9 7.4 9H1.6C.5 9 0 8.5 0 7.4V1.6C0 .5.5 0 1.6 0z"></path></svg>' : ""}
+														</span>
+													</span>
+													<span class="details-song-duration">
+														<p>${humanReadableLength(track.duration)}</p>
+													</span>
+												</div>
+											</a>`;
+				}
+				detailsDiv.appendChild(trackListDiv);
+
+				// other versions
+				if (album.otherVersions?.length > 0) {
+					const otherVersionsDiv = document.createElement("section");
+					const rowContainer = document.createElement("div");
+					rowContainer.classList.add("row");
+					otherVersionsDiv.innerHTML = `<h2>Other Versions</h2>`;
+					rowContainer.innerHTML = `${album.otherVersions
+						.map(
+							(otherVersion) =>
+								`<a onclick="getAlbumInfo('${otherVersion.id}')" data-id="${otherVersion.id}">
+			                             <div class="details-single" data-id="${otherVersion.id}">
+			                                 <span class="details-single-art">
+			                                     <img src=${resizeImage(otherVersion.fullArt, 350)}  />
+			                                 </span>
+			                                 <span class="details-single-details">
+			                                     <p><b>${otherVersion.title}</b></p>
+			                                 </span>
+			                             </div>
+			                         </a>`
+						)
+						.join("")}`;
+					otherVersionsDiv.appendChild(rowContainer);
+					detailsDiv.appendChild(otherVersionsDiv);
+				}
+			}
+			function albumDurationToString(duration) {
+				const hours = Math.floor(duration / 3600);
+				const minutes = Math.floor((duration % 3600) / 60);
+				const seconds = duration % 60;
+				return `${hours > 0 ? hours + " hour" + (hours > 1 ? "s" : "") + ", " : ""}${minutes} minutes`;
+			}
+			//test 6769568449
+		</script>
+	</body>
+</html>

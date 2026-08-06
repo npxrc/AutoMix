@@ -1,0 +1,307 @@
+/* === CONTAINER / NO LYRICS === */
+
+#lyricsContainer.no-lyrics {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-family: "sfpro-bold";
+	font-size: 2rem;
+}
+
+#lyricsContainer {
+	/* base container – your existing styles will apply */
+	display: flex;
+	flex-direction: column;
+	padding: 20px 0;
+}
+
+/* === LINE STYLING === */
+
+.lyrics-line {
+	position: relative;
+	border-radius: 8px;
+	padding-left: 10px;
+	font-size: 3rem;
+	font-family: "sfpro-bold";
+	color: rgba(255, 255, 255, 0.7);
+	filter: blur(3px);
+	opacity: 0.5;
+
+	/* Critical: ensure proper spacing */
+	line-height: 1.4;
+	min-height: 80px; /* prevents overlap when font-size changes */
+
+	/* Stack properly */
+	display: block;
+	width: 100%;
+
+	transition:
+		font-size 250ms ease,
+		opacity 250ms ease,
+		filter 250ms ease,
+		background-color 250ms ease,
+		margin 250ms ease,
+		padding 250ms ease;
+}
+
+/* Active line = sharp + prominent */
+#lyricsContainer.word-timing .lyrics-line.active-line {
+	font-size: 3.5rem;
+	color: rgba(255, 255, 255, 0.5);
+	filter: none;
+	opacity: 1;
+	margin: 16px 0; /* Slightly more spacing when active */
+}
+#lyricsContainer.line-timing .lyrics-line.active-line {
+	font-size: 3.5rem;
+	color: rgba(255, 255, 255, 1);
+	filter: none;
+	opacity: 1;
+	margin: 16px 0;
+}
+
+/* Optional: slightly reduce blur for nearby lines */
+.lyrics-line.active-line + .lyrics-line,
+.lyrics-line:has(+ .active-line) {
+	filter: blur(2px);
+	opacity: 0.6;
+}
+
+.lyrics-line.active,
+.lyrics-line.active-line {
+	opacity: 1 !important;
+	filter: brightness(1.2);
+}
+
+.lyrics-line[data-agent="v2"] {
+	text-align: right;
+}
+
+.lyrics-text {
+	display: inline;
+}
+
+.lyrics-line.pre-active {
+	opacity: 0.75;
+	filter: blur(1px);
+}
+
+/* === AD‑LIB TEXT (parentheses) === */
+/* (inserted after .lyrics-text) */
+
+.lyrics-text.ad-lib {
+	display: block; /* separate line */
+	font-size: 0.7em;
+	opacity: 0.8;
+	color: rgba(255, 255, 255, 0.5);
+	margin-top: 2px;
+}
+
+/* === WORD STYLING (Apple-style fill) === */
+
+.lyrics-word {
+	position: relative;
+	display: inline-flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+
+	padding: 0 4px;
+	border-radius: 6px;
+
+	/* base dim color */
+	color: rgba(255, 255, 255, 0.35);
+
+	/* gradient fill */
+	background: linear-gradient(
+		to right,
+		rgba(255, 255, 255, 1) 0%,
+		rgba(255, 255, 255, 1) 50%,
+		rgba(255, 255, 255, 0.35) 50%
+	);
+	background-size: 200% 100%;
+	background-position: right;
+
+	-webkit-background-clip: text;
+	background-clip: text;
+	color: transparent;
+
+	transition:
+		transform 250ms ease,
+		filter 250ms ease,
+		transform 250ms ease;
+}
+
+/* Join syllables into a single visual word */
+.lyrics-word.joined-left {
+	padding-left: 0;
+	border-top-left-radius: 0;
+	border-bottom-left-radius: 0;
+}
+
+.lyrics-word.joined-right {
+	padding-right: 0;
+	border-top-right-radius: 0;
+	border-bottom-right-radius: 0;
+}
+
+.lyrics-word.joined-left.long-word.active {
+	transform: translateX(2px);
+}
+
+/* Animate active word */
+.lyrics-word.active {
+	animation: lyric-fill var(--duration) linear forwards;
+	filter: brightness(1.2);
+}
+
+/* Long active words: gentle glow + scale */
+.lyrics-word.long-word.active {
+	transform: scale(1.2);
+	animation:
+		glow var(--duration) ease,
+		lyric-fill var(--duration) linear forwards,
+		moveUp 0.5s ease forwards;
+}
+@keyframes moveUp {
+	from {
+		transform: translateY(0px);
+	}
+	to {
+		transform: translateY(-5px);
+	}
+}
+@keyframes glow {
+	0% {
+		filter: brightness(1.2) drop-shadow(0 0 5px rgba(255, 255, 255, 0.3));
+	}
+	50% {
+		filter: brightness(1.35) drop-shadow(0 0 10px rgba(255, 255, 255, 0.5));
+	}
+	100% {
+		filter: brightness(1.2) drop-shadow(0 0 5px rgba(255, 255, 255, 0.3));
+	}
+}
+
+/* Lock fully filled words */
+.lyrics-word.passed {
+	background-position: left;
+}
+
+/* Fill animation */
+@keyframes lyric-fill {
+	from {
+		background-position: right;
+	}
+	to {
+		background-position: left;
+	}
+}
+
+/* === GAP INDICATOR (three dots) === */
+/* (inserted before translations) */
+
+.lyrics-gap-indicator {
+	display: none; /* hidden by default, shown via JS */
+	justify-content: center;
+	align-items: center;
+	gap: 8px;
+	padding: 20px 0;
+	margin: 10px 0;
+	transition: opacity 0.3s ease;
+}
+
+.gap-dot {
+	width: 12px;
+	height: 12px;
+	background: rgba(255, 255, 255, 0.4);
+	border-radius: 50%;
+	transition: opacity 0.2s ease;
+}
+
+/* === TRANSLATION === */
+
+.lyrics-translation {
+	margin-top: 4px;
+	font-size: 1.5rem;
+	font-family: "sfpro-bold";
+	color: rgba(255, 255, 255, 0.6);
+}
+
+/* === AD‑LIB TRANSLATION === */
+/* (inserted after main translation) */
+
+.lyrics-translation.ad-lib-translation {
+	font-size: 0.6em;
+	opacity: 0.7;
+	margin-top: 2px;
+}
+
+/* === PRONUNCIATION (line) === */
+
+.lyrics-pronunciation {
+	margin-top: 4px;
+	font-size: clamp(1rem, 2.5vw, 1.5rem);
+	color: rgba(255, 255, 255, 0.85);
+	opacity: 0.75;
+}
+
+/* === PRONUNCIATION (word) === */
+
+.lyrics-pronunciation-word {
+	margin-top: 0.15rem;
+	font-size: clamp(0.8rem, 1.3vw, 1rem);
+	color: rgba(255, 255, 255, 0.9);
+	white-space: nowrap;
+}
+
+/* === CONTRIBUTOR LINE ("Written by: …") === */
+/* (appended at the very end) */
+
+.lyrics-line.contributor-line {
+	margin-top: 30px;
+	padding-top: 20px;
+	border-top: 1px solid rgba(255, 255, 255, 0.1);
+	font-size: 1.2rem;
+	font-family: "sfpro-regular", sans-serif;
+	color: rgba(255, 255, 255, 0.5);
+	text-align: center;
+	filter: none;
+	opacity: 1;
+}
+
+/* === RESPONSIVE: Reduce font sizes on smaller screens === */
+@media (max-width: 768px) {
+	.lyrics-line {
+		font-size: 2rem;
+		min-height: 60px;
+		margin: 8px 0;
+	}
+	#lyricsContainer.word-timing .lyrics-line.active-line,
+	#lyricsContainer.line-timing .lyrics-line.active-line,
+	.lyrics-line.active {
+		font-size: 2.4rem;
+		margin: 10px 0;
+	}
+	.lyrics-translation {
+		font-size: 1rem;
+	}
+}
+
+@media (max-width: 480px) {
+	.lyrics-line {
+		font-size: 1.5rem;
+		min-height: 50px;
+		margin: 6px 0;
+		padding: 4px 10px;
+	}
+	#lyricsContainer.word-timing .lyrics-line.active-line,
+	#lyricsContainer.line-timing .lyrics-line.active-line,
+	.lyrics-line.active {
+		font-size: 1.8rem;
+		margin: 8px 0;
+	}
+	.lyrics-translation {
+		font-size: 0.8rem;
+	}
+}

@@ -1,0 +1,1056 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<title>Player · Lyric + Library</title>
+		<link rel="stylesheet" href="./lyrics.css" />
+		<link rel="stylesheet" href="/font.css" />
+		<style>
+			/* ----- reset & base ----- */
+			* {
+				margin: 0;
+				padding: 0;
+				box-sizing: border-box;
+			}
+			body {
+				font-family:
+					-apple-system, BlinkMacSystemFont, "SF Pro Display",
+					sans-serif;
+				background: rgb(30, 30, 35);
+				color: white;
+				height: 100vh;
+				overflow: hidden;
+			}
+
+			/* gradient background layer (from lyricstest) */
+			#bg {
+				position: fixed;
+				inset: 0;
+				z-index: -2;
+				background: radial-gradient(
+					circle at 30% 40%,
+					#3a2c4a,
+					#1a1a22
+				);
+			}
+			body::before {
+				content: "";
+				position: fixed;
+				inset: 0;
+				background:
+					radial-gradient(
+						circle at top,
+						rgba(255, 255, 255, 0.06),
+						transparent 60%
+					),
+					rgba(0, 0, 0, 0.3);
+				backdrop-filter: blur(28px);
+				z-index: -1;
+			}
+
+			/* main grid: left (player+lyrics) / right (library) */
+			.app-grid {
+				display: grid;
+				grid-template-columns: 3fr 1.1fr;
+				height: 100vh;
+				width: 100vw;
+				overflow: hidden;
+				gap: 0;
+				background: transparent;
+				transition: grid-template-columns 0.4s ease-in-out;
+			}
+			.app-grid.playing {
+				grid-template-columns: 3fr 0fr;
+			}
+			.app-grid.paused {
+				grid-template-columns: 3fr 1.1fr;
+			}
+
+			/* ----- left side: player & lyrics (from lyricstest) ----- */
+			.player-lyrics-area {
+				display: grid;
+				grid-template-columns: 33% 67%;
+				height: 100vh;
+				padding: 0 0 0 2vw;
+				align-items: center;
+			}
+
+			/* left panel (cover, meta, controls) */
+			.left-panel {
+				display: flex;
+				flex-direction: column;
+				justify-content: center;
+				align-items: flex-start;
+				gap: 20px;
+				padding-left: 10%;
+			}
+
+			.art-container {
+				position: relative;
+				width: 300px;
+				height: 300px;
+				border-radius: 28px;
+				overflow: hidden;
+				box-shadow: 0 30px 60px rgba(0, 0, 0, 0.6);
+				background: #222;
+			}
+			#cover-static,
+			#cover-motion {
+				position: absolute;
+				top: 0;
+				left: 0;
+				width: 100%;
+				height: 100%;
+				object-fit: cover;
+				transition: opacity 0.6s ease;
+			}
+			#cover-motion {
+				opacity: 0;
+			}
+
+			#meta-container {
+				width: 100%;
+			}
+			#title {
+				font-size: 30px;
+				font-weight: 700;
+				letter-spacing: -0.3px;
+				margin: 0;
+			}
+			#artist {
+				font-size: 20px;
+				font-weight: 500;
+				color: rgba(255, 255, 255, 0.75);
+				margin: 6px 0 0;
+			}
+			#album {
+				font-size: 16px;
+				font-weight: 400;
+				color: rgba(255, 255, 255, 0.45);
+				margin: 2px 0 0;
+			}
+
+			/* controls */
+			#controls-container {
+				width: 300px;
+				margin-top: 6px;
+			}
+			.control-buttons {
+				display: flex;
+				justify-content: center;
+				align-items: center;
+				gap: 32px;
+			}
+			.control-buttons button {
+				background: none;
+				border: none;
+				color: rgba(255, 255, 255, 0.8);
+				font-size: 26px;
+				cursor: pointer;
+				transition: 0.2s;
+				padding: 4px 8px;
+			}
+			.control-buttons button:hover {
+				color: white;
+				transform: scale(1.08);
+			}
+			#btn-play-pause {
+				font-size: 36px;
+			}
+
+			.timeline-bar {
+				width: 100%;
+				height: 5px;
+				background: rgba(255, 255, 255, 0.2);
+				border-radius: 4px;
+				margin: 12px 0 4px;
+				cursor: pointer;
+				position: relative;
+			}
+			.timeline-progress {
+				width: 0%;
+				height: 100%;
+				background: rgba(255, 255, 255, 0.85);
+				border-radius: 4px;
+				pointer-events: none;
+			}
+			.timeline-time {
+				display: flex;
+				justify-content: space-between;
+				font-size: 12px;
+				color: rgba(255, 255, 255, 0.5);
+				margin-top: 2px;
+			}
+
+			/* right panel (lyrics) */
+			.right-panel {
+				display: flex;
+				align-items: center;
+				padding-right: 2vw;
+				height: 100vh;
+			}
+			#lyrics-container {
+				width: 100%;
+				height: 90vh;
+				overflow-y: auto;
+				font-weight: 500;
+				font-size: 1.2rem;
+				line-height: 2.2rem;
+				mask-image: linear-gradient(
+					to bottom,
+					transparent,
+					black 15%,
+					black 85%,
+					transparent
+				);
+				-webkit-mask-image: linear-gradient(
+					to bottom,
+					transparent,
+					black 15%,
+					black 85%,
+					transparent
+				);
+				scrollbar-width: none;
+				padding: 80px 8px 40px 0px;
+				color: rgba(255, 255, 255, 0.9);
+				box-sizing: border-box;
+			}
+			#lyrics-container::-webkit-scrollbar {
+				display: none;
+			}
+
+			/* ----- right side: library (from index) with improved styling ----- */
+			#libraryContainer {
+				background: rgba(20, 20, 26, 0.6);
+				backdrop-filter: blur(14px);
+				border-left: 1px solid rgba(255, 255, 255, 0.08);
+				padding: 24px 16px;
+				height: 100vh;
+				overflow-y: auto;
+				box-sizing: border-box;
+				display: flex;
+				flex-direction: column;
+			}
+			#searchBarContainer {
+				display: flex;
+				align-items: center;
+				gap: 8px;
+				margin-bottom: 20px;
+				border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+				padding-bottom: 16px;
+			}
+			#search {
+				flex: 1;
+				background: rgba(255, 255, 255, 0.06);
+				border: 1px solid rgba(255, 255, 255, 0.1);
+				border-radius: 40px;
+				padding: 10px 16px;
+				color: white;
+				font-size: 14px;
+				outline: none;
+				transition: 0.2s;
+			}
+			#search:focus {
+				border-color: rgba(255, 255, 255, 0.3);
+				background: rgba(255, 255, 255, 0.08);
+			}
+			#search::placeholder {
+				color: rgba(255, 255, 255, 0.3);
+			}
+			#searchButton {
+				background: rgba(255, 255, 255, 0.06);
+				border: 1px solid rgba(255, 255, 255, 0.1);
+				color: white;
+				border-radius: 40px;
+				padding: 8px 18px;
+				cursor: pointer;
+				font-size: 13px;
+				transition: 0.2s;
+				white-space: nowrap;
+			}
+			#searchButton:hover {
+				background: rgba(255, 255, 255, 0.14);
+			}
+
+			#libraryList {
+				display: flex;
+				flex-direction: column;
+				gap: 10px;
+			}
+			.library-item {
+				display: flex;
+				align-items: center;
+				gap: 14px;
+				padding: 8px 12px;
+				border-radius: 16px;
+				background: rgba(255, 255, 255, 0.02);
+				transition: 0.2s;
+				cursor: pointer;
+				border: 1px solid transparent;
+			}
+			.library-item:hover {
+				background: rgba(255, 255, 255, 0.06);
+				border-color: rgba(255, 255, 255, 0.05);
+			}
+			.library-item .small-cover {
+				width: 48px;
+				height: 48px;
+				border-radius: 12px;
+				object-fit: cover;
+				flex-shrink: 0;
+				background: #2a2a32;
+			}
+			.library-item .info {
+				flex: 1;
+				min-width: 0;
+			}
+			.library-item .info .song-title {
+				font-weight: 600;
+				font-size: 14px;
+				white-space: nowrap;
+				overflow: hidden;
+				text-overflow: ellipsis;
+			}
+			.library-item .info .song-artist {
+				font-size: 13px;
+				color: rgba(255, 255, 255, 0.5);
+				white-space: nowrap;
+				overflow: hidden;
+				text-overflow: ellipsis;
+			}
+			.library-item .duration {
+				font-size: 13px;
+				color: rgba(255, 255, 255, 0.4);
+				font-weight: 400;
+			}
+
+			/* loading state (hidden by default) */
+			#loading-state {
+				display: none;
+			}
+
+			/* responsive tweaks */
+			@media (max-width: 1200px) {
+				/* 1. Set grid rows and add transition for smooth hiding/showing */
+				.app-grid {
+					display: grid;
+					grid-template-columns: 1fr;
+					grid-template-rows: 1fr 0fr; /* Default / playing state */
+					height: 100vh;
+					width: 100vw;
+					transition: grid-template-rows 0.4s ease-in-out;
+				}
+
+				/* 2. Expand library height when paused */
+				.app-grid.paused {
+					grid-template-columns: 1fr; /* Single column layout for mobile */
+					grid-template-rows: 3fr 1fr; /* Adjust 180px to show as much library as you'd like */
+				}
+
+				/* 3. Smoothly hide library content when playing */
+				#libraryContainer {
+					border-left: none;
+					border-top: 1px solid rgba(255, 255, 255, 0.08);
+					height: 100%;
+					overflow-y: auto;
+					transition: opacity 0.3s ease;
+				}
+
+				.app-grid.playing #libraryContainer {
+					opacity: 0;
+					pointer-events: none;
+					overflow: hidden;
+				}
+
+				/* 4. Configure player-lyrics-area: 1fr top (player controls), 5fr bottom (lyrics) */
+				.player-lyrics-area {
+					display: grid;
+					grid-template-columns: 1fr;
+					grid-template-rows: 1fr 5fr;
+					padding: 10px;
+					box-sizing: border-box;
+					height: 100%;
+					overflow: hidden;
+				}
+
+				/* 5. Left panel layout tweaks */
+				.left-panel {
+					align-items: center;
+					padding-left: 0;
+					height: 100%; /* Allow grid row to dictate height */
+					display: grid;
+					grid-template-columns: auto 1fr auto;
+					gap: 12px;
+					padding: 0 10px;
+				}
+
+				.art-container {
+					width: 60px;
+					height: 60px;
+					border-radius: 12px;
+				}
+
+				#meta-container #title {
+					font-size: 16px;
+				}
+				#meta-container #artist {
+					font-size: 13px;
+				}
+				#meta-container #album {
+					display: none; /* Hide album to keep 1fr compact */
+				}
+
+				#controls-container {
+					width: auto;
+					margin-top: 0;
+				}
+
+				.control-buttons {
+					gap: 12px;
+				}
+
+				.control-buttons button {
+					font-size: 16px;
+				}
+				#btn-play-pause {
+					font-size: 22px;
+				}
+
+				label[for="offset"],
+				#lyricsOffsetSlider,
+				.timeline-bar,
+				.timeline-time {
+					display: none; /* Hide controls to fit neatly inside 1fr */
+				}
+
+				/* 6. Right panel (lyrics container) configuration */
+				.right-panel {
+					width: 100%;
+					height: 100%;
+					overflow: hidden;
+				}
+
+				#lyrics-container {
+					height: 100%;
+					overflow-y: auto; /* Enable y-scroll for lyrics */
+				}
+			}
+
+			.control-buttons button svg {
+				fill: rgba(255, 255, 255, 0.8);
+			}
+		</style>
+	</head>
+	<body>
+		<div id="bg"></div>
+
+		<div class="app-grid paused">
+			<div class="player-lyrics-area">
+				<aside class="left-panel">
+					<div class="art-container">
+						<img id="cover-static" alt="cover" />
+						<video
+							id="cover-motion"
+							autoplay
+							muted
+							loop
+							playsinline
+						></video>
+					</div>
+					<div id="meta-container">
+						<h1 id="title">Select a Song</h1>
+						<p id="artist">Artist Name</p>
+						<p id="album">Album Name</p>
+					</div>
+					<div id="controls-container">
+						<div class="control-buttons">
+							<button id="btn-prev" aria-label="Previous">
+								<svg
+									style="rotate: 180deg"
+									width="32"
+									height="28"
+									viewBox="0 0 32 28"
+									xmlns="http://www.w3.org/2000/svg"
+								>
+									<path
+										d="M18.14 20.68c.365 0 .672-.107 1.038-.323l8.508-4.997c.623-.365.938-.814.938-1.37 0-.564-.307-.988-.938-1.361l-8.508-4.997c-.366-.216-.68-.324-1.046-.324-.73 0-1.337.556-1.337 1.569v4.773c-.108-.399-.406-.73-.904-1.021L7.382 7.632c-.357-.216-.672-.324-1.037-.324-.73 0-1.345.556-1.345 1.569v10.235c0 1.013.614 1.569 1.345 1.569.365 0 .68-.108 1.037-.324l8.509-4.997c.49-.29.796-.631.904-1.038v4.79c0 1.013.615 1.569 1.345 1.569z"
+										fill="rgba(255, 255, 255, 0.8)"
+										fill-rule="nonzero"
+									></path>
+								</svg>
+							</button>
+							<button id="btn-play-pause" aria-label="Play/Pause">
+								<svg
+									height="40"
+									width="40"
+									viewBox="0 0 32 28"
+									xmlns="http://www.w3.org/2000/svg"
+								>
+									<path
+										d="M10.345 23.287c.415 0 .763-.15 1.22-.407l12.742-7.404c.838-.481 1.178-.855 1.178-1.46 0-.599-.34-.972-1.178-1.462L11.565 5.158c-.457-.265-.805-.407-1.22-.407-.789 0-1.345.606-1.345 1.57V21.71c0 .971.556 1.577 1.345 1.577z"
+										fill-rule="nonzero"
+									></path>
+								</svg>
+							</button>
+							<button id="btn-next" aria-label="Next">
+								<svg
+									width="32"
+									height="28"
+									viewBox="0 0 32 28"
+									xmlns="http://www.w3.org/2000/svg"
+								>
+									<path
+										d="M18.14 20.68c.365 0 .672-.107 1.038-.323l8.508-4.997c.623-.365.938-.814.938-1.37 0-.564-.307-.988-.938-1.361l-8.508-4.997c-.366-.216-.68-.324-1.046-.324-.73 0-1.337.556-1.337 1.569v4.773c-.108-.399-.406-.73-.904-1.021L7.382 7.632c-.357-.216-.672-.324-1.037-.324-.73 0-1.345.556-1.345 1.569v10.235c0 1.013.614 1.569 1.345 1.569.365 0 .68-.108 1.037-.324l8.509-4.997c.49-.29.796-.631.904-1.038v4.79c0 1.013.615 1.569 1.345 1.569z"
+										fill="rgba(255, 255, 255, 0.8)"
+										fill-rule="nonzero"
+									></path>
+								</svg>
+							</button>
+						</div>
+						<div class="timeline-bar" id="timeline-track">
+							<div
+								class="timeline-progress"
+								id="timeline-progress"
+							></div>
+						</div>
+						<div class="timeline-time">
+							<span id="current-time-display">0:00</span>
+							<span id="duration-display">0:00</span>
+						</div>
+						<br />
+						<input
+							type="range"
+							name="volume"
+							id="volumeSlider"
+							min="0"
+							max="1"
+							step="0.001"
+							value="1"
+							style="width: 100%; margin-top: 10px"
+						/>
+						<br />
+						<label for="offset"
+							>Lyrics Offset: <b id="lyricsOffsetAmount"></b
+						></label>
+						<input
+							type="range"
+							name="offset"
+							id="lyricsOffsetSlider"
+							min="-5"
+							max="5"
+							step="0.1"
+							value="0"
+							style="width: 100%; margin-top: 10px"
+						/>
+					</div>
+					<audio id="audioPlayer" style="display: none"></audio>
+				</aside>
+
+				<section class="right-panel">
+					<div id="lyrics-container"></div>
+				</section>
+			</div>
+
+			<div id="libraryContainer">
+				<div id="searchBarContainer">
+					<input
+						type="text"
+						id="search"
+						placeholder="Search library…"
+					/>
+					<button id="searchButton">Search</button>
+				</div>
+				<div id="libraryList"></div>
+			</div>
+		</div>
+
+		<div id="loading-state">Loading…</div>
+
+		<script type="module" src="gradient.js"></script>
+		<script type="module">
+			// ----- import actual modules -----
+			import LyricsViewer from "./lyrics.js";
+
+			// ----- global references -----
+			const audio = document.getElementById("audioPlayer");
+			const volumeSlider = document.getElementById("volumeSlider");
+			volumeSlider.addEventListener("input", () => {
+				audio.volume = volumeSlider.value;
+			});
+			volumeSlider.value = 0.25;
+			audio.volume = 0.25;
+			const container = document.getElementById("lyrics-container");
+			const lyricsOffsetSlider =
+				document.getElementById("lyricsOffsetSlider");
+			const viewer = new LyricsViewer({
+				container,
+				audio,
+				contributors: [],
+			});
+
+			lyricsOffsetSlider.addEventListener("input", () => {
+				const offset = parseFloat(lyricsOffsetSlider.value);
+				viewer.setOffset(offset);
+				document.getElementById("lyricsOffsetAmount").textContent =
+					offset.toFixed(1) + "s";
+
+				if (!activeSongId) {
+					return;
+				}
+				try {
+					clearTimeout(lyricsOffsetTimeout);
+				} catch (e) {
+					// ignore
+				}
+				lyricsOffsetTimeout = setTimeout(() => {
+					fetch("/songs/" + activeSongId + "/lyrics/offset", {
+						method: "POST",
+						headers: {
+							"Content-Type": "application/json",
+						},
+						body: JSON.stringify({ offset: offset }),
+					}).catch((err) => {
+						console.error("Error sending lyrics offset:", err);
+					});
+				}, 500);
+			});
+			let activeSongId = null;
+			let lyricsOffsetTimeout = null;
+
+			// ----- gradient control using imported gradient.js -----
+			const applyGradientColor = (color, blendSeconds = 0.75) => {
+				if (!window.fluidGradient) return;
+				window.fluidGradient.setReferenceColor(color);
+				window.fluidGradient.updateColors(color, {
+					blendSeconds: blendSeconds,
+					nowSeconds: performance.now() / 1000,
+				});
+			};
+
+			// ----- ghost template / placeholder data -----
+			const ghostMetadata = {
+				title: "Select a Song",
+				artist: "Artist Name",
+				album: "Album Name",
+				duration: 0,
+				files: [],
+				colors: ["#6a4c7a"],
+			};
+
+			// ----- UI update (metadata) -----
+			function updateUI(metadata) {
+				console.debug(metadata);
+				fetch("/playing/" + metadata.id, { method: "POST" }).catch(
+					(err) => {
+						console.error("Error sending playing metadata:", err);
+					}
+				);
+				activeSongId = metadata.id || null;
+				document.getElementById("title").textContent =
+					metadata.title || "Untitled";
+				document.getElementById("artist").textContent =
+					metadata.artist || "Unknown";
+				document.getElementById("album").textContent =
+					metadata.album || "";
+
+				if (metadata.duration && metadata.duration > 0) {
+					const mins = Math.floor(metadata.duration / 60);
+					const secs = String(
+						Math.floor(metadata.duration % 60)
+					).padStart(2, "0");
+					document.getElementById("duration-display").textContent =
+						`${mins}:${secs}`;
+				} else {
+					document.getElementById("duration-display").textContent =
+						"0:00";
+				}
+
+				if (metadata.files) {
+					const staticArt = metadata.files.find(
+						(f) => f.type === "song-art"
+					);
+					if (staticArt) {
+						document.getElementById("cover-static").src =
+							staticArt.path + "/full";
+					} else {
+						// Clear or use placeholder
+						document.getElementById("cover-static").src = "";
+					}
+
+					const motionArt = metadata.files.find(
+						(f) => f.type === "motion-art"
+					);
+					if (motionArt) {
+						const el = document.getElementById("cover-motion");
+						el.src = motionArt.path + "/square";
+						el.onloadeddata = () => {
+							el.style.opacity = 1;
+						};
+					} else {
+						document.getElementById("cover-motion").style.opacity =
+							0;
+					}
+
+					const audioFile = metadata.files.find(
+						(f) => f.type === "audio" || f.type === "song"
+					);
+					if (audioFile) {
+						audio.src = audioFile.path;
+					}
+
+					// find lyrics offset by finding the lyrics file and checking if it has an offset property
+					const lyricsFile = metadata.files.find(
+						(f) => f.type === "lyrics"
+					);
+					if (lyricsFile && lyricsFile.offset) {
+						lyricsOffsetSlider.value = lyricsFile.offset;
+						document.getElementById(
+							"lyricsOffsetAmount"
+						).textContent = lyricsFile.offset.toFixed(1) + "s";
+						viewer.setOffset(lyricsFile.offset);
+					} else {
+						lyricsOffsetSlider.value = 0;
+						document.getElementById(
+							"lyricsOffsetAmount"
+						).textContent = "0.0s";
+						viewer.setOffset(0);
+					}
+				}
+
+				if (metadata.colors && metadata.colors.length) {
+					applyGradientColor(metadata.colors[0]);
+				}
+			}
+
+			// ----- load ghost template initially -----
+			updateUI(ghostMetadata);
+
+			// ----- fetch library and build list (from index) -----
+			function humanReadableLength(seconds) {
+				if (!seconds || seconds === 0) return "0:00";
+				const m = Math.floor(seconds / 60);
+				const s = Math.floor(seconds % 60)
+					.toString()
+					.padStart(2, "0");
+				return `${m}:${s}`;
+			}
+
+			async function loadSongMetadata(songId) {
+				try {
+					const metaRes = await fetch(`/songs/${songId}/metadata`);
+					if (metaRes.ok) {
+						const metaData = await metaRes.json();
+						return metaData.data;
+					}
+					return null;
+				} catch (e) {
+					console.error("Error fetching metadata:", e);
+					return null;
+				}
+			}
+
+			async function loadSongLyrics(path) {
+				try {
+					const lyricsRes = await fetch(path);
+					if (lyricsRes.ok) {
+						const lyricsData = await lyricsRes.json();
+						// Store the contributors
+						viewer._setContributors(lyricsData.contributors || []);
+						// Load the lyrics XML
+						const cleaned = lyricsData.lyrics
+							? lyricsData.lyrics.replace(/\\/g, "")
+							: "";
+						viewer.load(cleaned);
+						return lyricsData;
+					}
+					return null;
+				} catch (e) {
+					console.error("Error fetching lyrics:", e);
+					return null;
+				}
+			}
+
+			async function loadLibrary() {
+				try {
+					const res = await fetch("/library");
+					const data = await res.json();
+					const list = document.getElementById("libraryList");
+					list.innerHTML = "";
+					if (!data.library || !data.library.length) {
+						list.innerHTML =
+							'<p style="color:rgba(255,255,255,0.3);">No songs in library</p>';
+						return;
+					}
+
+					// Store song data for later use
+					window.songLibrary = data.library;
+
+					data.library.forEach((song, index) => {
+						console.debug(`Adding song to library list:`, song);
+						console.debug(song);
+						const div = document.createElement("div");
+						div.className = "library-item";
+						const cover =
+							song.files?.find((f) => f.type === "song-art")
+								?.path || "";
+						const duration = song.duration || 0;
+
+						div.innerHTML = `
+            <img class="small-cover" src="${cover + "/small"}" alt="cover" onerror="this.style.display='none'" />
+            <div class="info">
+              <div class="song-title">${song.title || "Untitled"}</div>
+              <div class="song-artist">${song.artist || "Unknown"}</div>
+            </div>
+            <span class="duration" style="text-align: right;">${humanReadableLength(duration)}<br><button onclick='navigator.clipboard.writeText("${song.id}")'>${song.id}</button></span>
+          `;
+
+						div.querySelector(".info").addEventListener(
+							"click",
+							async () => {
+								// Load metadata for this song
+								const metadata = await loadSongMetadata(
+									song.id
+								);
+								console.debug(
+									"Metadata at .info click:",
+									metadata
+								);
+								if (metadata) {
+									console.debug(
+										"Updating UI with metadata:",
+										metadata
+									);
+									updateUI(metadata);
+								} else {
+									console.warn(
+										"Metadata fetch failed, using fallback song data:",
+										song
+									);
+									// Fallback to the song data from library
+									updateUI({
+										title: song.title,
+										artist: song.artist,
+										album: song.album || "",
+										duration: song.duration,
+										files: song.files || [],
+										colors: song.colors || ["#6a4c7a"],
+									});
+								}
+
+								//reset lyrics offset
+								document.getElementById(
+									"lyricsOffsetSlider"
+								).value = 0;
+
+								// Load lyrics - this will set up the viewer
+								const lyricsData = await loadSongLyrics(
+									`/songs/${song.id}/lyrics`
+								);
+								if (!lyricsData) {
+									viewer.load("No lyrics available");
+								}
+
+								// The audio file should already be loaded from updateUI()
+								// Play the audio
+								audio.play();
+							}
+						);
+
+						list.appendChild(div);
+					});
+				} catch (e) {
+					console.error("Library fetch error:", e);
+					document.getElementById("libraryList").innerHTML =
+						'<p style="color:rgba(255,255,255,0.3);">Could not load library</p>';
+				}
+			}
+
+			// ----- init: load library only (no auto-load of metadata) -----
+			async function init() {
+				// Load library
+				await loadLibrary();
+
+				// Show ghost template with "Select a Song" message
+				// (already set via updateUI(ghostMetadata) above)
+
+				// ----- audio controls (from lyricstest) -----
+				const playBtn = document.getElementById("btn-play-pause");
+				const prevBtn = document.getElementById("btn-prev");
+				const nextBtn = document.getElementById("btn-next");
+				const timelineTrack = document.getElementById("timeline-track");
+				const timelineProgress =
+					document.getElementById("timeline-progress");
+				const currentTimeDisplay = document.getElementById(
+					"current-time-display"
+				);
+				const durationDisplay =
+					document.getElementById("duration-display");
+
+				function formatTime(sec) {
+					if (isNaN(sec) || !sec) return "0:00";
+					const m = Math.floor(sec / 60);
+					const s = Math.floor(sec % 60)
+						.toString()
+						.padStart(2, "0");
+					return `${m}:${s}`;
+				}
+
+				playBtn.addEventListener("click", () => {
+					if (audio.paused) audio.play();
+					else audio.pause();
+				});
+
+				audio.addEventListener("play", () => {
+					playBtn.innerHTML = `
+					<svg height="40" width="40" viewBox="0 0 32 28" xmlns="http://www.w3.org/2000/svg"><path d="M13.293 22.772c.955 0 1.436-.481 1.436-1.436V6.677c0-.98-.481-1.427-1.436-1.427h-2.457c-.954 0-1.436.473-1.436 1.427v14.66c-.008.954.473 1.435 1.436 1.435h2.457zm7.87 0c.954 0 1.427-.481 1.427-1.436V6.677c0-.98-.473-1.427-1.428-1.427h-2.465c-.955 0-1.428.473-1.428 1.427v14.66c0 .954.473 1.435 1.428 1.435h2.465z" fill="rgba(255,255,255,0.8)" fill-rule="nonzero"></path></svg>
+								`;
+					viewer.setTime(audio.currentTime);
+					viewer.play();
+
+					document
+						.querySelector(".app-grid")
+						.classList.remove("paused");
+					document
+						.querySelector(".app-grid")
+						.classList.add("playing");
+				});
+
+				audio.addEventListener("pause", () => {
+					viewer.setTime(audio.currentTime);
+					viewer.pause();
+
+					playBtn.innerHTML = `
+					<svg
+									height="40"
+									width="40"
+									viewBox="0 0 32 28"
+									xmlns="http://www.w3.org/2000/svg"
+								>
+									<path
+										d="M10.345 23.287c.415 0 .763-.15 1.22-.407l12.742-7.404c.838-.481 1.178-.855 1.178-1.46 0-.599-.34-.972-1.178-1.462L11.565 5.158c-.457-.265-.805-.407-1.22-.407-.789 0-1.345.606-1.345 1.57V21.71c0 .971.556 1.577 1.345 1.577z"
+										fill-rule="nonzero"
+									></path>
+								</svg>
+								`;
+
+					document
+						.querySelector(".app-grid")
+						.classList.remove("playing");
+					document.querySelector(".app-grid").classList.add("paused");
+				});
+
+				audio.addEventListener("timeupdate", () => {
+					if (!audio.duration) return;
+					const pct = (audio.currentTime / audio.duration) * 100;
+					timelineProgress.style.width = `${pct}%`;
+					currentTimeDisplay.textContent = formatTime(
+						audio.currentTime
+					);
+					if (audio.duration) {
+						durationDisplay.textContent = formatTime(
+							audio.duration
+						);
+					}
+					viewer.setTime(audio.currentTime);
+				});
+				audio.addEventListener("seeked", () => {
+					viewer.setTime(audio.currentTime);
+
+					console.log("After seek:", audio.currentTime);
+					let lyricscontainer =
+						document.getElementById("lyrics-container");
+					console.log(
+						"Active word:",
+						lyricscontainer.querySelector(".lyrics-word.active")
+							.textContent
+					);
+				});
+
+				timelineTrack.addEventListener("click", (e) => {
+					if (!audio.duration) return;
+					const rect = timelineTrack.getBoundingClientRect();
+					const x = (e.clientX - rect.left) / rect.width;
+					audio.currentTime = x * audio.duration;
+				});
+
+				prevBtn.addEventListener("click", () => {
+					audio.currentTime = 0;
+				});
+				nextBtn.addEventListener("click", () => {
+					console.log("next track (stub)");
+					// You could implement a queue system here
+				});
+
+				// search functionality
+				document
+					.getElementById("searchButton")
+					.addEventListener("click", async () => {
+						// update library then check
+						await loadLibrary();
+						const query = document
+							.getElementById("search")
+							.value.toLowerCase();
+						const items =
+							document.querySelectorAll(".library-item");
+						items.forEach((el) => {
+							const title =
+								el
+									.querySelector(".song-title")
+									?.textContent?.toLowerCase() || "";
+							const artist =
+								el
+									.querySelector(".song-artist")
+									?.textContent?.toLowerCase() || "";
+							const match =
+								title.includes(query) || artist.includes(query);
+							el.style.display = match ? "flex" : "none";
+						});
+					});
+
+				// Also search on enter key
+				document
+					.getElementById("search")
+					.addEventListener("keyup", (e) => {
+						if (e.key === "Enter") {
+							document.getElementById("searchButton").click();
+						}
+					});
+			}
+
+			// start
+			init();
+
+			let urlParams = new URLSearchParams(window.location.search);
+			if (urlParams.has("amID")) {
+				const amId = urlParams.get("amID");
+				console.log(`Auto-searching Apple Music for ID: ${amId}`);
+				while (!window.songLibrary) {
+					await new Promise((resolve) => setTimeout(resolve, 100));
+				}
+				// Find the song in the library by ID
+				const song = window.songLibrary.find((s) => s.id === amId);
+				if (song) {
+					const metadata = await loadSongMetadata(song.id);
+					if (metadata) {
+						updateUI(metadata);
+					} else {
+						console.warn(
+							"Metadata fetch failed, using fallback song data:",
+							song
+						);
+						updateUI(ghostMetadata);
+					}
+					const lyricsData = await loadSongLyrics(
+						`/songs/${song.id}/lyrics`
+					);
+					if (!lyricsData) {
+						viewer.load("No lyrics available");
+					}
+				} else {
+					console.warn(`Song with ID ${amId} not found in library.`);
+				}
+			}
+		</script>
+	</body>
+</html>

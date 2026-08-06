@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<title>View Active Artist</title>
+		<style>
+			body {
+				margin: 0;
+				padding: 0;
+				overflow: hidden;
+			}
+
+			iframe {
+				position: absolute;
+				top: 0;
+				left: 0;
+				width: 100vw;
+				height: 100vh;
+				border: none;
+			}
+		</style>
+	</head>
+	<body>
+		<iframe src="/viewArtist"></iframe>
+
+		<script>
+			let currentArtistId = null;
+			async function fetchActiveArtist() {
+				try {
+					const response = await fetch("/activeArtist");
+					const data = await response.json();
+					if (data.success && data.activeArtist) {
+						if (
+							data.activeArtist.id &&
+							data.activeArtist.id !== currentArtistId
+						) {
+							currentArtistId = data.activeArtist.id;
+							const iframe = document.querySelector("iframe");
+							iframe.contentDocument.querySelector(
+								"#artistNameInput"
+							).value = data.activeArtist.id;
+							iframe.contentDocument
+								.querySelector("#searchArtistBtn")
+								.click();
+
+							currentArtistId = data.activeArtist.id; // Update the current artist ID
+						}
+					}
+				} catch (error) {
+					console.error("Error fetching active artist:", error);
+				}
+			}
+			setInterval(async () => fetchActiveArtist(), 1000);
+			document.addEventListener("DOMContentLoaded", () => {
+				document
+					.querySelector("iframe")
+					.addEventListener("load", () => {
+						fetchActiveArtist(); // Fetch active artist when iframe loads
+					});
+			});
+		</script>
+	</body>
+</html>

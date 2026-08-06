@@ -1,0 +1,589 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<title>Downloader</title>
+		<style>
+			:root {
+				--bg-primary: #121212;
+				--bg-surface: #1e1e1e;
+				--bg-surface-hover: #2a2a2a;
+				--text-primary: #ffffff;
+				--text-secondary: #a7a7a7;
+				--accent: #ff2d55; /* Apple Music Red style */
+				--accent-secondary: #fcb0bc; /* Lighter shade of accent */
+				--accent-dark: #860a14; /* Darker shade of accent */
+				--border-color: #333333;
+			}
+
+			* {
+				font-family: -apple-system, sans-serif;
+				box-sizing: border-box;
+				margin: 0;
+				padding: 0;
+			}
+
+			body {
+				background-color: var(--bg-primary);
+				color: var(--text-primary);
+				padding: 40px 20px;
+				max-width: 1200px;
+				margin: 0 auto;
+				min-height: 100vh;
+			}
+			section {
+				margin-bottom: 40px;
+				width: 100%;
+				position: relative;
+				padding: 20px;
+				border-radius: 10px;
+				border: 1px solid var(--border-color);
+				background-color: var(--bg-surface);
+				box-sizing: border-box;
+			}
+			section.active h2 {
+				font-size: 2em;
+			}
+			section.active {
+				background-color: var(--bg-surface-hover);
+			}
+			section:not(.active) h2 {
+				font-weight: normal;
+			}
+			section:not(.active) .content {
+				display: none;
+			}
+
+			.search-input {
+				width: 100%;
+				padding: 10px;
+				border-radius: 1000px;
+				border: 1px solid var(--border-color);
+				background-color: var(--bg-surface);
+				color: var(--text-primary);
+				font-size: 16px;
+			}
+
+			.search-result {
+				width: 100%;
+				display: grid;
+				grid-template-columns: 120px auto 100px;
+				align-items: center;
+				gap: 10px;
+				padding: 10px;
+				border-radius: 10px;
+				box-sizing: border-box;
+				background-color: var(--bg-surface);
+			}
+
+			/* Specific container for final metadata card to avoid grid issues */
+			.metadata-card {
+				width: 100%;
+				box-sizing: border-box;
+			}
+
+			.search-result button,
+			.metadata-card button {
+				padding: 8px 12px;
+				border: 1px solid white;
+				border-radius: 5px;
+				background-color: var(--bg-surface-hover);
+				color: var(--text-primary);
+				cursor: pointer;
+			}
+			.search-result button:hover,
+			.metadata-card button:hover {
+				background-color: var(--accent);
+				border-color: var(--accent-dark);
+			}
+
+			.detailsHeader {
+				display: flex;
+				flex-direction: row;
+				gap: 32px;
+				background: linear-gradient(
+					135deg,
+					#282828 0%,
+					var(--bg-surface) 100%
+				);
+				padding: 32px;
+				border-radius: 20px;
+				margin-bottom: 40px;
+				box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+				align-items: center;
+			}
+
+			@media (max-width: 600px) {
+				.detailsHeader {
+					flex-direction: column;
+					text-align: center;
+				}
+			}
+
+			.detailsHeader img {
+				width: 200px;
+				height: 200px;
+				object-fit: cover;
+				border-radius: 16px;
+				box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5);
+			}
+
+			.detailsHeaderInfo {
+				display: flex;
+				flex-direction: column;
+				gap: 8px;
+			}
+
+			.detailsHeaderInfo h1 {
+				font-size: 32px;
+				font-weight: 800;
+				letter-spacing: -1px;
+				margin-bottom: 8px;
+			}
+
+			.detailsHeaderInfo p {
+				font-size: 16px;
+				color: var(--text-secondary);
+			}
+
+			.detailsHeaderInfo strong {
+				color: var(--text-primary);
+			}
+		</style>
+	</head>
+	<body>
+		<section id="searchAM" class="active">
+			<h2>Search Apple Music</h2>
+			<div class="content">
+				<br />
+				<input
+					type="text"
+					id="appleMusicSearchBar"
+					class="search-input"
+					placeholder="Search Apple Music..."
+				/>
+				<div id="amResultsContainer"></div>
+			</div>
+		</section>
+
+		<section id="saveMetadata">
+			<h2>Confirm Metadata</h2>
+			<div class="content">
+				<br />
+				<div id="metadataContainer"></div>
+			</div>
+		</section>
+
+		<section id="searchYT">
+			<h2>Search YouTube Match</h2>
+			<div class="content">
+				<br />
+				<div id="ytResultsContainer"></div>
+			</div>
+		</section>
+
+		<section id="downloadYT">
+			<h2>Download Song</h2>
+			<div class="content">
+				<br />
+				<div id="downloadStatus"></div>
+			</div>
+		</section>
+
+		<script>
+			// Store target file name and clean query globally throughout the flow
+			let chosenMetadata = null;
+
+			// --- STEP 1: Search Apple Music ---
+			document
+				.getElementById("appleMusicSearchBar")
+				.addEventListener("keypress", function (e) {
+					if (e.key === "Enter") {
+						// Disable the search bar to prevent multiple searches
+						this.disabled = true;
+						const query = e.target.value;
+						fetch("/searchAM", {
+							method: "POST",
+							headers: {
+								"Content-Type": "application/json",
+							},
+							body: JSON.stringify({
+								q: query,
+								type: "artists,songs",
+							}),
+						})
+							.then(async (response) => {
+								if (!response.ok)
+									throw new Error(await response.text());
+
+								return response.json();
+							})
+							.then((data) => {
+								console.log(
+									"Apple Music Search Results:",
+									data.results
+								);
+								displayAMResults(data.results);
+							})
+							.catch((error) => {
+								console.error(
+									"Error searching Apple Music:",
+									error
+								);
+								displayAMResults([]);
+								this.disabled = false; // Re-enable the search bar for retry
+							});
+					}
+				});
+
+			function displayAMResults(results) {
+				// un disable the search bar
+				document.getElementById("appleMusicSearchBar").disabled = false;
+				const container = document.getElementById("amResultsContainer");
+				container.innerHTML = "<br><h3>Songs</h3><br>";
+
+				//results has the following structure: { songs: [], albums: [], artists: [] }
+				// Display songs first
+				if (results.songs.length > 0) {
+					results.songs.forEach((result) => {
+						const resultDiv = document.createElement("div");
+						resultDiv.classList.add("search-result");
+						resultDiv.style.marginBottom = "10px";
+						resultDiv.innerHTML = `
+                        <img src="${result.smallArt}" alt="${result.name}" style="width: 120px; height: auto; margin-right: 10px; vertical-align: middle;" />
+                        <span>
+                            <strong>${result.name} ${result.contentRating == "explicit" ? '<svg fill="hsla(0,0%,100%,.64)" viewBox="0 0 9 9" width="9" height="9" aria-hidden="true"><path d="M3.9 7h1.9c.4 0 .7-.2.7-.5s-.3-.4-.7-.4H4.1V4.9h1.5c.4 0 .7-.1.7-.4 0-.3-.3-.5-.7-.5H4.1V2.9h1.7c.4 0 .7-.2.7-.5 0-.2-.3-.4-.7-.4H3.9c-.6 0-.9.3-.9.7v3.7c0 .3.3.6.9.6zM1.6 0h5.8C8.5 0 9 .5 9 1.6v5.9C9 8.5 8.5 9 7.4 9H1.6C.5 9 0 8.5 0 7.4V1.6C0 .5.5 0 1.6 0z"></path></svg>' : ""}</strong>
+                            <p>${result.artistName}</p>
+							<p><i>AM ID: ${result.id}</i></p>
+							<p>Source: ${result.source}</p>
+                        </span>
+                        <button class="select-am-btn song" data-id="${result.id}">Select</button>
+                    `;
+						container.appendChild(resultDiv);
+					});
+				} else {
+					container.innerHTML +=
+						"<p>No song matches found on Apple Music.</p>";
+				}
+
+				// Display artists next
+				// dont allow selectAmResult for artists, only for songs
+				container.innerHTML += "<br><h3>Artists</h3><br>";
+				if (results.artists.length > 0) {
+					results.artists.forEach((result) => {
+						const resultDiv = document.createElement("div");
+						resultDiv.classList.add("search-result");
+						resultDiv.style.marginBottom = "10px";
+						resultDiv.innerHTML = `
+						<img src="${result.fullArt}" alt="${result.name}" style="width: 120px; height: auto; margin-right: 10px; vertical-align: middle;" />
+						<span>
+							<strong>${result.name}</strong>
+							<p><i>AM ID: ${result.id}</i></p>
+							<p>Source: ${result.source}</p>
+						</span>
+						<button class="select-am-btn artist" onclick="viewArtist(${result.id})">View Artist</button>
+					`;
+						container.appendChild(resultDiv);
+					});
+				} else {
+					container.innerHTML +=
+						"<p>No artist matches found on Apple Music.</p>";
+				}
+
+				// Attach event listeners to newly created buttons securely
+				document
+					.querySelectorAll(".select-am-btn.song")
+					.forEach((btn) => {
+						btn.addEventListener("click", function () {
+							selectAMResult(this.getAttribute("data-id"));
+						});
+					});
+			}
+
+			function viewArtist(artistId) {
+				const a = document.createElement("a");
+				a.href = `/viewArtist?artist=${artistId}`;
+				a.click();
+			}
+
+			// --- STEP 2: Select Apple Music Result & Get Metadata ---
+			function selectAMResult(id, auto = false) {
+				console.log(auto);
+				//disable all buttons to prevent multiple clicks
+				document.querySelectorAll(".select-am-btn").forEach((btn) => {
+					btn.disabled = true;
+				});
+				fetch("/songs/"+id+"/metadata", {
+					headers: {
+						"Content-Type": "application/json",
+					},
+				})
+					.then(async (response) => {
+						if (!response.ok)
+							throw new Error(await response.text());
+
+						return response.json();
+					})
+					.then((data) => {
+						console.log("Fetched Metadata:", data.data);
+						if (!data.data) {
+							throw new Error(
+								"No metadata returned from server."
+							);
+						}
+						chosenMetadata = data.data; // Save the metadata for later
+						displayMetadata(data.data, auto);
+
+						// Transition to confirming metadata section
+						switchActiveSection("saveMetadata");
+					})
+					.catch((error) => {
+						console.error("Error fetching metadata:", error);
+						alert("Failed to fetch metadata. Please try again.");
+					});
+			}
+
+			function displayMetadata(data, auto = false) {
+				const container = document.getElementById("metadataContainer");
+				container.innerHTML = ""; // Clear previous content
+
+				const metadataDiv = document.createElement("div");
+				metadataDiv.classList.add("metadata-card");
+				metadataDiv.innerHTML = `
+        <div class="detailsHeader">
+            <img style="display: ${data.motionArtwork ? "none" : "block"}" src="${data.artworkPath}" alt="Artwork for ${data.title}" />
+            
+            <video id="motionArtwork" src="${data.motionArtwork || ""}" autoplay loop muted playsinline style="width: 200px; height: 200px; border-radius: 16px; object-fit: cover; display: ${data.motionArtwork ? "block" : "none"};">
+                Your browser does not support the video tag.
+            </video>
+            <script>
+                const motionVideo = document.getElementById('motionArtwork');
+                motionVideo.onerror = function() {
+                    motionVideo.style.display = 'none';
+                    document.querySelector('.detailsHeader img').style.display = 'block';
+                };
+            <\/script>
+            <div class="detailsHeaderInfo">
+                <h1>${data.title}</h1>
+                <p><strong>Artist:</strong> ${data.artist}</p>
+                <p><strong>Album:</strong> ${data.album}</p>
+                <p><strong>Release Date:</strong> ${data.releaseDate}</p>
+                <i>AM ID: ${data.id}</i>
+                <br/>
+                <button id="confirmMetadataBtn">This is the correct song</button>
+            </div>
+        </div>
+    `;
+				container.appendChild(metadataDiv);
+
+				// Add event listener to the confirm button
+				document
+					.getElementById("confirmMetadataBtn")
+					.addEventListener("click", function () {
+						//disable button
+						this.disabled = true;
+						// Start YouTube search automatically using clean metadata query
+						const ytQuery = `${data.title} ${data.artist}`;
+						searchYT(ytQuery);
+
+						// in the background fetch artist metadata and save it;
+						fetch(`/artist/${data.artistId}`)
+							.then(async (response) => {
+								if (!response.ok)
+									throw new Error(await response.text());
+
+								return response.json();
+							})
+							.then((artistData) => {
+								console.log(
+									"Fetched Artist Metadata:",
+									artistData
+								);
+								// already cached by server so nothing else needed
+							});
+					});
+
+				// Handle auto mode - use setTimeout to ensure DOM is updated
+				if (auto) {
+					// since there's no prompt by default, autofill the song title
+					document.querySelector("#appleMusicSearchBar").value =
+						`${data.title} ${data.artist}`;
+
+					// Use setTimeout to ensure the button exists and event listener is attached
+					setTimeout(() => {
+						const confirmBtn =
+							document.getElementById("confirmMetadataBtn");
+						if (confirmBtn) {
+							confirmBtn.click();
+						} else {
+							console.error("Confirm button not found");
+						}
+					}, 100); // Small delay to ensure DOM is updated
+				}
+			}
+
+			// --- STEP 3: Auto-Search YouTube ---
+			function searchYT(query) {
+				// Instantly move to YouTube section so the user sees loading feedback
+				switchActiveSection("searchYT");
+				const container = document.getElementById("ytResultsContainer");
+				container.innerHTML = "<p>Searching YouTube for matches...</p>";
+
+				fetch("/searchYT", {
+					method: "POST",
+					headers: {
+						"Content-Type": "application/json",
+					},
+					body: JSON.stringify({ q: query }),
+				})
+					.then(async (response) => {
+						if (!response.ok)
+							throw new Error(await response.text());
+
+						return response.json();
+					})
+					.then((data) => {
+						console.log("YouTube Search Results:", data.results);
+						displayYtResults(data.results);
+					})
+					.catch((error) => {
+						console.error("Error searching YouTube:", error);
+						container.innerHTML =
+							"<p>Error reaching YouTube search servers.</p>";
+					});
+			}
+
+			function displayYtResults(results) {
+				const container = document.getElementById("ytResultsContainer");
+				container.innerHTML = "<br>";
+
+				if (results.length === 0) {
+					container.innerHTML =
+						"<p>No video matches found on YouTube.</p>";
+					return;
+				}
+
+				container.innerHTML =
+					"<p>Select the best match to download:</p><br>";
+
+				results.forEach((result) => {
+					const resultDiv = document.createElement("div");
+					resultDiv.classList.add("search-result");
+					resultDiv.style.marginBottom = "10px";
+					resultDiv.innerHTML = `
+                        <img src="${result.thumbnail}" alt="${result.title}" style="width: 120px; height: auto; margin-right: 10px; vertical-align: middle;" />
+                        <span>
+                            <strong>${result.title}</strong>
+                            <p>${result.channelTitle}</p>
+                        </span>
+                        <span>
+                            <button style="margin-bottom: 10px;" onclick="window.open('https://www.youtube.com/watch?v=${result.id}', '_blank')">Open in Browser</button>
+                            <button class="download-yt-btn" data-id="${result.id}">Select & Download</button>
+                        </span>
+                    `;
+					container.appendChild(resultDiv);
+				});
+
+				container.innerHTML +=
+					"<br><p>Not seeing the right video? Paste the ID below:<br><input type='text' id='manualYTInput' placeholder='YouTube ID' style='width: 60%; padding: 8px; border-radius: 5px; border: 1px solid var(--border-color); background-color: var(--bg-surface); color: var(--text-primary);'><button id='manualDownloadBtn' style='margin-left: 10px; padding: 8px 12px; border: 1px solid white; border-radius: 5px; background-color: var(--bg-surface-hover); color: var(--text-primary); cursor: pointer;'>Download</button></p>";
+				document
+					.getElementById("manualDownloadBtn")
+					.addEventListener("click", function () {
+						const manualId = document
+							.getElementById("manualYTInput")
+							.value.trim();
+						if (manualId) {
+							this.disabled = true;
+							downloadVideo(manualId);
+						} else {
+							alert("Please enter a valid YouTube ID.");
+						}
+					});
+
+				document.querySelectorAll(".download-yt-btn").forEach((btn) => {
+					btn.addEventListener("click", function () {
+						this.disabled = true;
+						downloadVideo(this.getAttribute("data-id"));
+					});
+				});
+			}
+
+			// --- STEP 4: Download Song with final friendly file name ---
+			function downloadVideo(videoId) {
+				switchActiveSection("downloadYT");
+
+				const statusContainer =
+					document.getElementById("downloadStatus");
+				statusContainer.innerHTML = `<p>Please wait; saving song <strong>${videoId}</strong> to your library...</p>`;
+
+				// Construct payload containing both YouTube video ID and your clean metadata details
+				const payload = {
+					id: videoId,
+					metadata: chosenMetadata, // You now have complete access to title, artist, album, and file-friendly naming conventions
+				};
+				const startTime = performance.now(); // Start timing the download process
+				fetch(`/downloadSong`, {
+					method: "POST",
+					headers: {
+						"Content-Type": "application/json",
+					},
+					body: JSON.stringify(payload),
+				})
+					.then(async (response) => {
+						if (!response.ok)
+							throw new Error(await response.text());
+
+						return response.json();
+					})
+					.then((data) => {
+						if (data.success) {
+							statusContainer.innerHTML = `
+                                <p style="color: #4cd964; font-weight: bold;">✔ Download Complete!</p>
+                                <p>Saved to library. Processing completing in the background...</p>
+								<p>Elapsed Time: ${((performance.now() - startTime) / 1000).toFixed(2)} seconds</p>
+                                <br/>
+                                <p><strong>AM ID:</strong> ${chosenMetadata.id}</p>
+                                <button onclick="navigator.clipboard.writeText('${chosenMetadata.id}')">Copy AM ID</button>
+                                <br/>
+                                <button onclick="resetFlow()">Download Another Song</button>
+								<br>
+								<button onclick="window.open('/?amID=${chosenMetadata.id}', '_blank')">Play in Browser</button>
+                            `;
+						} else {
+							statusContainer.innerHTML = `<p style="color: var(--accent);">Failed to download: ${data.message || "Unknown error"}</p>`;
+						}
+					})
+					.catch((error) => {
+						console.error("Error downloading video:", error);
+						statusContainer.innerHTML = `<p style="color: var(--accent);">Error: ${error.message}</p><br><button onclick="downloadVideo('${videoId}')">Retry Download</button>`;
+					});
+			}
+
+			// --- UI Helper Functions ---
+			function switchActiveSection(activeId) {
+				document.querySelectorAll("section").forEach((section) => {
+					if (section.id === activeId) {
+						section.classList.add("active");
+					} else {
+						section.classList.remove("active");
+					}
+				});
+			}
+
+			function resetFlow() {
+				// clear url search params and then reload
+				const url = new URL(window.location.href);
+				url.searchParams.delete("amID");
+				window.location.href = url.toString();
+			}
+
+			let urlParams = new URLSearchParams(window.location.search);
+			if (urlParams.has("amID")) {
+				const amId = urlParams.get("amID");
+				console.log(`Auto-searching Apple Music for ID: ${amId}`);
+				selectAMResult(amId, true); // Pass true to indicate auto mode
+			}
+		</script>
+	</body>
+</html>
