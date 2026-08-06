@@ -55,6 +55,24 @@ Why? Technically the app works perfectly fine (okay it might not yet but in a fu
 3. Hopefully that was successful. Now run `pip install -r requirements.txt`.
 4. Again, hopefully that was successful. The analysis pipeline is complete.
 
+### FFmpeg
+
+You can either install FFmpeg via winget (preferred) or via the website.
+
+Winget:
+
+1. Open your terminal
+2. Run `winget install Gyan.FFmpeg`
+
+Website:
+
+1. Open [Gyan's FFmpeg Builds](https://www.gyan.dev/ffmpeg/builds/)
+2. Find a release build and download it
+3. Extract the folder and move it somewhere you'll remember; e.g. `C:\Program Files\ffmpeg`.
+4. Add the folder\bin\ffmpeg.exe file to your PATH by searching for "Edit the System Environment Variables" and adding `ffmpeg` as a System Variable.
+
+You'll have to troubleshoot on your own if you use the website because I used winget.
+
 ### Review
 
 After downloading the source code and creating a .env file in the same directory, your folder structure should look like so:
