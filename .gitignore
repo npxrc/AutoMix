@@ -7,3 +7,4 @@ artistMap.json
 .env
 node_modules/
 debug/
+public/mix/
