@@ -48,6 +48,13 @@ Why? Technically the app works perfectly fine (okay it might not yet but in a fu
 7. Look for requests to amp-api\*.music.apple.com. `amp-api.music.apple.com` and `amp-api-edge.music.apple.com` are usually good ones.
 8. Look under headers for the "authorization" request header. Copy its value (including the "Bearer" part) and enter it into your .env file as `MUSIC_BEARER=<your token>`
 
+### Analysis
+
+1. Open a terminal in ./analysis.
+2. Run `python -m venv .venv`
+3. Hopefully that was successful. Now run `pip install -r requirements.txt`.
+4. Again, hopefully that was successful. The analysis pipeline is complete.
+
 ### Review
 
 After downloading the source code and creating a .env file in the same directory, your folder structure should look like so:
